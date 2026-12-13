@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flask-ci-demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: flask-ci-demo}
+  template:
+    metadata:
+      labels: {app: flask-ci-demo}
+    spec:
+      containers:
+        - name: app
+          image: flask-ci-demo:latest
+          imagePullPolicy: IfNotPresent   # image is loaded into kind, not pulled
+          ports: [{containerPort: 5000}]
+          readinessProbe:
+            httpGet: {path: /health, port: 5000}
+            initialDelaySeconds: 2
+          livenessProbe:
+            httpGet: {path: /health, port: 5000}
+            initialDelaySeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 128Mi}
