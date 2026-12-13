@@ -28,3 +28,27 @@ jobs:
           docker run -d -p 5000:5000 --name demo flask-ci-demo
           sleep 3
           curl -fsS localhost:5000/health
+
+  kubernetes:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ci
+      - name: Build image and load into cluster
+        run: |
+          docker build -t flask-ci-demo:latest .
+          kind load docker-image flask-ci-demo:latest --name ci
+      - name: Deploy manifests
+        run: |
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/flask-ci-demo --timeout=120s
+      - name: Verify through the Service
+        run: |
+          kubectl port-forward svc/flask-ci-demo 8081:5000 &
+          sleep 5
+          curl -fsS localhost:8081/health
+          curl -fsS -X POST localhost:8081/moving-average -H 'Content-Type: application/json' -d '{"values":[1,2,3,4],"window":2}'
